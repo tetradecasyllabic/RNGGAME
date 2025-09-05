@@ -1,180 +1,62 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Ultimate Gacha Game</title>
-<style>
-  body { font-family: 'Segoe UI', sans-serif; background: #111; color: #fff; display:flex; justify-content:center; align-items:center; min-height:100vh; margin:0; }
-  #container { width: 600px; text-align:center; }
-  button { padding:10px 20px; margin:5px; cursor:pointer; border:none; border-radius:5px; font-weight:bold; }
-  input { padding:5px; margin:5px; border-radius:5px; border:none; }
-  #login, #dashboard { display:none; }
-  .rarity { font-weight:bold; padding:10px; border-radius:5px; margin:5px; display:inline-block; min-width:100px; }
-  #shop button { display:block; margin:10px auto; }
-</style>
+  <meta charset="utf-8" />
+  <title>Wordle</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<div id="container">
+  <header class="topbar">
+    <h1 class="title">Wordle</h1>
+    <div class="actions">
+      <button id="statsBtn" class="icon-btn" aria-label="Stats">📊</button>
+      <button id="newGameBtn" class="icon-btn" aria-label="New Game">🔁</button>
+    </div>
+  </header>
 
-  <!-- LOGIN / SIGNUP -->
-  <div id="login">
-    <h2>Gacha Game Login</h2>
-    <input type="text" id="username" placeholder="Username"><br>
-    <input type="password" id="password" placeholder="Password"><br>
-    <button onclick="signup()">Sign Up</button>
-    <button onclick="loginUser()">Login</button>
-    <p id="loginMsg"></p>
+  <main class="wrap">
+    <div id="game-board" class="board" aria-label="Game board"></div>
+    <div id="keyboard" class="keyboard" aria-label="Keyboard"></div>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </main>
+
+  <!-- Stats Modal -->
+  <div id="statsModal" class="modal" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <div class="modal-header">
+        <h2 id="statsTitle">Statistics</h2>
+        <button id="closeStatsBtn" class="icon-btn" aria-label="Close">✖️</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-number" id="statPlayed">0</div>
+          <div class="stat-label">Played</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number" id="statWinPct">0</div>
+          <div class="stat-label">Win %</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number" id="statCurrentStreak">0</div>
+          <div class="stat-label">Current Streak</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number" id="statMaxStreak">0</div>
+          <div class="stat-label">Max Streak</div>
+        </div>
+      </div>
+
+      <h3 class="dist-title">Guess Distribution</h3>
+      <div id="dist" class="dist"></div>
+
+      <div class="modal-footer">
+        <button id="shareBtn" class="primary-btn">Share 📣</button>
+        <button id="okBtn" class="secondary-btn">OK</button>
+      </div>
+    </div>
   </div>
 
-  <!-- DASHBOARD -->
-  <div id="dashboard">
-    <h2>Welcome <span id="userDisplay"></span>!</h2>
-    <p>Coins: <span id="coins">0</span></p>
-    <p>Luck Boost: <span id="luck">0</span></p>
-    <button onclick="roll()">Roll</button>
-    <p id="rollResult"></p>
-
-    <h3>Shop</h3>
-    <div id="shop"></div>
-    <button onclick="logout()">Logout</button>
-  </div>
-
-</div>
-
-<script>
-/* --- DATA --- */
-const rarities = [
-  { name: "Common", weight: 50, color: "#AAAAAA" },
-  { name: "Uncommon", weight: 35, color: "#00FF00" },
-  { name: "Rare", weight: 20, color: "#0000FF" },
-  { name: "Epic", weight: 10, color: "#800080" },
-  { name: "Legendary", weight: 4, color: "#FFD700" },
-  { name: "Mythical", weight: 2, color: "#FF4500" },
-  { name: "Godly", weight: 1, color: "#00FFFF" }
-];
-
-const shopItems = [
-  { name: "Lucky Charm", effect: 0.05, cost: 100 },
-  { name: "Golden Dice", effect: 0.1, cost: 500 },
-  { name: "Fortune Bracelet", effect: 0.15, cost: 1000 },
-  { name: "Rainbow Dice", effect: 0.2, cost: 2500 },
-  { name: "Mystic Orb", effect: 0.3, cost: 5000 }
-];
-
-/* --- ACCOUNT SYSTEM --- */
-function getAccounts() {
-  return JSON.parse(localStorage.getItem("accounts") || "{}");
-}
-
-function saveAccounts(accounts) {
-  localStorage.setItem("accounts", JSON.stringify(accounts));
-}
-
-function signup() {
-  const u = document.getElementById("username").value;
-  const p = document.getElementById("password").value;
-  const accounts = getAccounts();
-  if(accounts[u]) { document.getElementById("loginMsg").innerText = "Username exists!"; return; }
-  accounts[u] = { password:p, coins:500, luckBoost:0, inventory:[] };
-  saveAccounts(accounts);
-  document.getElementById("loginMsg").innerText = "Account created! Login now.";
-}
-
-function loginUser() {
-  const u = document.getElementById("username").value;
-  const p = document.getElementById("password").value;
-  const accounts = getAccounts();
-  if(accounts[u] && accounts[u].password===p){
-    localStorage.setItem("currentUser", u);
-    showDashboard();
-  } else {
-    document.getElementById("loginMsg").innerText = "Invalid username/password!";
-  }
-}
-
-function logout() {
-  localStorage.removeItem("currentUser");
-  document.getElementById("dashboard").style.display="none";
-  document.getElementById("login").style.display="block";
-}
-
-/* --- DASHBOARD --- */
-function getCurrentUser() {
-  const u = localStorage.getItem("currentUser");
-  if(!u) return null;
-  const accounts = getAccounts();
-  return accounts[u];
-}
-
-function saveCurrentUser(data) {
-  const u = localStorage.getItem("currentUser");
-  const accounts = getAccounts();
-  accounts[u] = data;
-  saveAccounts(accounts);
-}
-
-/* --- ROLL FUNCTION --- */
-function roll() {
-  let user = getCurrentUser();
-  const totalWeight = rarities.reduce((sum,r)=> sum+r.weight + r.weight*user.luckBoost,0);
-  let rRoll = Math.random()*totalWeight;
-  for(let r of rarities){
-    rRoll -= r.weight + r.weight*user.luckBoost;
-    if(rRoll<=0){
-      const chance = Math.round(totalWeight / (r.weight + r.weight*user.luckBoost));
-      document.getElementById("rollResult").innerHTML = `<span class="rarity" style="background:${r.color}">${r.name} (1 in ${chance})</span>`;
-      user.coins += 50; // reward coins
-      saveCurrentUser(user);
-      updateDashboard();
-      return;
-    }
-  }
-}
-
-/* --- SHOP --- */
-function buyItem(index){
-  let user = getCurrentUser();
-  const item = shopItems[index];
-  if(user.coins>=item.cost){
-    user.coins -= item.cost;
-    user.luckBoost += item.effect;
-    user.inventory.push(item.name);
-    saveCurrentUser(user);
-    updateDashboard();
-    alert("Bought "+item.name+"!");
-  } else alert("Not enough coins!");
-}
-
-function updateDashboard(){
-  const user = getCurrentUser();
-  document.getElementById("userDisplay").innerText = localStorage.getItem("currentUser");
-  document.getElementById("coins").innerText = Math.floor(user.coins);
-  document.getElementById("luck").innerText = Math.round(user.luckBoost*100) + "%";
-}
-
-/* --- INIT --- */
-function showDashboard(){
-  document.getElementById("login").style.display="none";
-  document.getElementById("dashboard").style.display="block";
-  updateDashboard();
-  renderShop();
-}
-
-function renderShop(){
-  const shopDiv = document.getElementById("shop");
-  shopDiv.innerHTML = "";
-  shopItems.forEach((item,i)=>{
-    const btn = document.createElement("button");
-    btn.innerText = `${item.name} - ${item.cost} coins (+${item.effect*100}% luck)`;
-    btn.onclick = ()=>buyItem(i);
-    shopDiv.appendChild(btn);
-  });
-}
-
-/* --- START --- */
-if(localStorage.getItem("currentUser")) showDashboard();
-else document.getElementById("login").style.display="block";
-
-</script>
+  <script src="script.js"></script>
 </body>
 </html>
